@@ -1,6 +1,14 @@
 import AppKit
 import Common
 
+/// Windows of apps listed in 'sticky-app-ids' are never managed. They are classified like popups, so they
+/// aren't bound to any workspace and stay visible on all of them.
+@MainActor
+private func isStickyApp(_ rawAppBundleId: String?) -> Bool {
+    guard let rawAppBundleId else { return false }
+    return config.stickyAppIds.contains(rawAppBundleId)
+}
+
 // Potential alternative implementation
 // https://github.com/swiftlang/swift-evolution/blob/main/proposals/0392-custom-actor-executors.md
 // (only available since macOS 14)
@@ -259,12 +267,14 @@ final class MacApp: AbstractApp {
     }
 
     func isWindowHeuristic(_ windowId: UInt32, _ windowLevel: MacOsWindowLevel?) async throws -> Bool {
+        if await isStickyApp(rawAppBundleId) { return false }
         return try await withWindow(windowId) { [nsApp, axApp, appId] window, job in
             window.isWindowHeuristic(axApp: axApp.threadGuarded, appId, nsApp.activationPolicy, windowLevel)
         } == true
     }
 
     func getAxUiElementWindowType(_ windowId: UInt32, _ windowLevel: MacOsWindowLevel?) async throws -> AxUiElementWindowType {
+        if await isStickyApp(rawAppBundleId) { return .popup }
         return try await withWindow(windowId) { [nsApp, axApp, appId] window, job in
             window.getWindowType(axApp: axApp.threadGuarded, appId, nsApp.activationPolicy, windowLevel)
         } ?? .window

@@ -16,6 +16,9 @@ on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
 automatically-unhide-macos-hidden-apps = false
 automatically-tile-new-windows = true
+# App bundle IDs whose windows WinMux never manages, so they stay visible on every workspace.
+# Takes effect for windows detected after the config is loaded; restart WinMux after changing it.
+sticky-app-ids = []
 # Shake a window horizontally while dragging its title bar to toggle floating/tiling.
 enable-shake-to-toggle-tiling = true
 auto-add-new-windows-to-tab-group = true
