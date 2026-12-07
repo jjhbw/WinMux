@@ -4,9 +4,33 @@ import Common
 /// Windows of apps listed in 'sticky-app-ids' are never managed. They are classified like popups, so they
 /// aren't bound to any workspace and stay visible on all of them.
 @MainActor
-private func isStickyApp(_ rawAppBundleId: String?) -> Bool {
+func isStickyApp(_ rawAppBundleId: String?) -> Bool {
     guard let rawAppBundleId else { return false }
     return config.stickyAppIds.contains(rawAppBundleId)
+}
+
+/// A sticky window can be found parked in the off-screen corner: a previous session may have hidden it and quit
+/// without restoring it, or its app was added to 'sticky-app-ids' while the window was hidden. Sticky windows are
+/// never laid out, so nothing would ever move it back. Center it on the main monitor instead.
+@MainActor
+func rescueStickyWindowIfOffScreen(_ window: MacWindow, _ rect: Rect?) async throws {
+    // Tiny windows are helper surfaces, not something the user needs back
+    guard let rect, rect.width >= 100, rect.height >= 100 else { return }
+    let minVisibleSide: CGFloat = 40
+    let isReachable = monitors.contains { monitor in
+        let screen = monitor.rect
+        let visibleWidth = min(rect.topLeftX + rect.width, screen.topLeftX + screen.width) - max(rect.topLeftX, screen.topLeftX)
+        let visibleHeight = min(rect.topLeftY + rect.height, screen.topLeftY + screen.height) - max(rect.topLeftY, screen.topLeftY)
+        return visibleWidth >= minVisibleSide && visibleHeight >= minVisibleSide
+    }
+    if isReachable { return }
+    let target = mainMonitor.visibleRect
+    let size = CGSize(width: min(rect.width, target.width), height: min(rect.height, target.height))
+    let topLeft = CGPoint(
+        x: target.topLeftX + (target.width - size.width) / 2,
+        y: target.topLeftY + (target.height - size.height) / 2,
+    )
+    try await window.setAxFrameBlocking(topLeft, size)
 }
 
 // Potential alternative implementation

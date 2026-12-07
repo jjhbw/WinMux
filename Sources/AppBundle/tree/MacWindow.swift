@@ -47,6 +47,9 @@ final class MacWindow: Window {
         let window = MacWindow(windowId, macApp, lastFloatingSize: rect?.size, parent: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
         window.recordAuthoritativeActualRect(rect)
         allWindowsMap[windowId] = window
+        if data.parent is MacosPopupWindowsContainer, isStickyApp(macApp.rawAppBundleId) {
+            try await rescueStickyWindowIfOffScreen(window, rect)
+        }
 
         try await debugWindowsIfRecording(window)
         let didRestorePersistedFrozenWorld = try await restorePersistedFrozenWorldIfNeeded(newlyDetectedWindow: window)
