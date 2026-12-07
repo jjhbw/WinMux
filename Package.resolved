@@ -1,5 +1,5 @@
 {
-  "originHash" : "161f794280f1c7432c437a64ca76d9837ff73b037c4bd889d21fa39c332a0b8f",
+  "originHash" : "c6d963585a91c5340d4b27dc72aa30693d7113cb35e93154aefff217be137c57",
   "pins" : [
     {
       "identity" : "antlr4",
@@ -34,15 +34,6 @@
       "location" : "https://github.com/rxhanson/MASShortcut",
       "state" : {
         "revision" : "2f9fbb3f959b7a683c6faaf9638d22afad37a235"
-      }
-    },
-    {
-      "identity" : "sparkle",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sparkle-project/Sparkle",
-      "state" : {
-        "revision" : "ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a",
-        "version" : "2.9.6"
       }
     },
     {
