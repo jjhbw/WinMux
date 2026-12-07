@@ -46,8 +46,10 @@ fi
 # --build-system native: the default 'swiftbuild' engine doesn't start without Xcode
 # --only-use-versions-from-resolved-file: fail instead of silently picking other dependency versions
 flags=(-c release --build-system native --only-use-versions-from-resolved-file)
-swift build "${flags[@]}" --product WinMuxApp 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]|warning|note:|^ *[0-9]* *\||^$|^\[#' || true
-swift build "${flags[@]}" --product winmux 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]|warning|note:|^ *[0-9]* *\||^$|^\[#' || true
+swift build "${flags[@]}" --product WinMuxApp 2>&1 | { grep -vE '^\[[0-9]+/[0-9]+\]|warning|note:|^ *[0-9]* *\||^$|^\[#' || true; }
+[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "error: building WinMuxApp failed; nothing was installed" >&2; exit 1; }
+swift build "${flags[@]}" --product winmux 2>&1 | { grep -vE '^\[[0-9]+/[0-9]+\]|warning|note:|^ *[0-9]* *\||^$|^\[#' || true; }
+[ "${PIPESTATUS[0]}" -eq 0 ] || { echo "error: building winmux failed; nothing was installed" >&2; exit 1; }
 bin_dir="$(swift build "${flags[@]}" --show-bin-path 2>/dev/null)"
 test -x "$bin_dir/WinMuxApp" && test -x "$bin_dir/winmux" || { echo "error: build failed; rerun 'swift build ${flags[*]}' to see why" >&2; exit 1; }
 

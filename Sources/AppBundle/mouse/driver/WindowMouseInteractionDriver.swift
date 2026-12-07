@@ -320,7 +320,7 @@ extension WindowMouseInteractionDriver {
 
 extension WindowMouseInteractionDriver {
     func detectShakeIfNeeded(sourceWindow: Window, session: MoveSession) {
-        guard config.enableShakeToToggleTiling,
+        guard config.enableShakeToToggleTiling, !config.floatingOnly,
               !didToggleLayoutWithShake,
               shouldRecognizeWindowShake(
                   kind: getCurrentMouseManipulationKind(),

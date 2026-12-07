@@ -27,6 +27,8 @@ switch-workspace-on-app-activation = true
 span-workspaces-across-monitors = false
 # true: floating windows are moved (and narrowed if needed) so they never sit underneath the sidebar rail.
 keep-floating-windows-clear-of-sidebar = false
+# true: WinMux never tiles. Every window floats, and shaking, dragging or commands cannot tile one.
+floating-only = false
 # Shake a window horizontally while dragging its title bar to toggle floating/tiling.
 enable-shake-to-toggle-tiling = true
 auto-add-new-windows-to-tab-group = true

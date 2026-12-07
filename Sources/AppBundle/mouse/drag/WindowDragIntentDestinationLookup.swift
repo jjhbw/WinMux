@@ -13,6 +13,10 @@ func currentWindowDragIntentDestination(
     if isMouseInsideWorkspaceSidebar(mouseLocation) {
         return nil
     }
+    // floating-only: dragging a window over the desktop just moves it. No split, tab or swap targets.
+    if config.floatingOnly {
+        return nil
+    }
 
     let sourceNode = dragSubjectNode(for: sourceWindow, subject: subject)
     let targetWorkspace = mouseLocation.monitorApproximation.activeWorkspace

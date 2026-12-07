@@ -124,6 +124,7 @@ private struct LayoutContext {
 extension Window {
     @MainActor
     fileprivate func layoutFloatingWindow(_ context: LayoutContext) async throws {
+        try await capSizeToLargestDisplay()
         try await keepClearOfSidebar(context)
         // With a single monitor the cross-monitor proportional move below is always a no-op,
         // so skip the AX round-trip it would need. This runs for every floating window on
@@ -158,6 +159,29 @@ extension Window {
             layoutFullscreen(context)
             isFullscreen = false
         }
+    }
+
+    /// 'floating-only'. A window that was tiled across several displays keeps that size once it floats.
+    /// Bring anything larger than the largest display back to a size that fits on it.
+    @MainActor
+    fileprivate func capSizeToLargestDisplay() async throws {
+        guard config.floatingOnly, !isFullscreen,
+              windowId != currentlyManipulatedWithMouseWindowId, !isLeftMouseButtonDown
+        else { return }
+        let rect: Rect
+        if let cached = lastKnownActualRect {
+            rect = cached
+        } else if let fetched = try await getAxRect() {
+            rect = fetched
+        } else {
+            return
+        }
+        let screens = physicalMonitors
+        guard let maxWidth = screens.map(\.visibleRect.width).max(),
+              let maxHeight = screens.map(\.visibleRect.height).max(),
+              rect.width > maxWidth || rect.height > maxHeight
+        else { return }
+        setAxFrame(nil, CGSize(width: min(rect.width, maxWidth), height: min(rect.height, maxHeight)))
     }
 
     /// 'keep-floating-windows-clear-of-sidebar'. macOS doesn't know about the sidebar, so native zoom, fill and

@@ -7,7 +7,7 @@ func workspaceMoveBindingData(
     swapTarget: Window?,
     mouseLocation: CGPoint,
 ) -> BindingData {
-    guard let swapTarget else {
+    guard let swapTarget, !config.floatingOnly else {
         return workspaceAppendBindingData(targetWorkspace: targetWorkspace, index: INDEX_BIND_LAST)
     }
 
@@ -31,7 +31,10 @@ func workspaceMoveBindingData(
 
 @MainActor
 func workspaceAppendBindingData(targetWorkspace: Workspace, index: Int) -> BindingData {
-    BindingData(
+    if config.floatingOnly {
+        return BindingData(parent: targetWorkspace, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+    }
+    return BindingData(
         parent: workspaceSiblingInsertionRoot(targetWorkspace),
         adaptiveWeight: WEIGHT_AUTO,
         index: index,

@@ -322,8 +322,34 @@ struct RunSessionGuard: Sendable {
     private init() {}
 }
 
+/// floating-only: move every tiled window out of the tiling tree, keeping it where it is on screen.
+@MainActor
+func floatTiledWindowsIfFloatingOnly() {
+    guard config.floatingOnly else { return }
+    for workspace in Workspace.all {
+        for container in workspace.children.filterIsInstance(of: TilingContainer.self) {
+            for window in container.allLeafWindowsRecursive {
+                let tiledSize = window.lastAppliedLayoutPhysicalRect?.size ?? window.lastKnownActualRect?.size
+                window.bindAsFloatingWindow(to: workspace)
+                window.lastAppliedLayoutPhysicalRect = nil
+                let screen = physicalMainMonitor.visibleRect
+                if let size = window.lastFloatingSize {
+                    window.setAxFrame(nil, size)
+                } else if let tiledSize, tiledSize.width > screen.width || tiledSize.height > screen.height {
+                    // A tile can be as large as all displays together. Bring it back to a size that fits one.
+                    window.setAxFrame(nil, CGSize(
+                        width: min(tiledSize.width, screen.width * 0.6),
+                        height: min(tiledSize.height, screen.height),
+                    ))
+                }
+            }
+        }
+    }
+}
+
 @MainActor
 func refreshModel() {
+    floatTiledWindowsIfFloatingOnly()
     Workspace.reconcileWorkspaceState()
     checkOnFocusChangedCallbacks()
     normalizeContainers()
@@ -423,6 +449,7 @@ private func layoutWorkspaces() async throws {
         }
         return
     }
+    floatTiledWindowsIfFloatingOnly()
     let monitors = monitors
     var monitorToOptimalHideCorner: [CGPoint: OptimalHideCorner] = [:]
     // Windows are parked in a corner of a real screen, and the neighbours that matter are the real screens

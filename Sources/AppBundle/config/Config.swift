@@ -50,6 +50,7 @@ struct Config: ConvenienceCopyable {
     var spanWorkspacesAcrossMonitors: Bool = false
     var keepFloatingWindowsClearOfSidebar: Bool = false
     var enableShakeToToggleTiling: Bool = true
+    var floatingOnly: Bool = false
     var shortcutsPreset: ShortcutsPreset = .none
     var tabGroupPadding: Int = 30
     var enableNormalizationOppositeOrientationForNestedContainers: Bool = true

@@ -68,6 +68,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "span-workspaces-across-monitors": Parser(\.spanWorkspacesAcrossMonitors, parseBool),
     "keep-floating-windows-clear-of-sidebar": Parser(\.keepFloatingWindowsClearOfSidebar, parseBool),
     "enable-shake-to-toggle-tiling": Parser(\.enableShakeToToggleTiling, parseBool),
+    "floating-only": Parser(\.floatingOnly, parseBool),
     "shortcuts-preset": Parser(\.shortcutsPreset, parseShortcutsPreset),
     "tab-group-padding": Parser(\.tabGroupPadding, parseInt),
     persistentWorkspacesKey: Parser(\.persistentWorkspaces, parsePersistentWorkspaces),
