@@ -218,6 +218,23 @@ struct WinMuxWorkspaceState {
         }
     }
 
+    /// Arrange each project's workspaces so that the named ones come in the given order.
+    /// Workspaces that aren't named keep their relative order and go last.
+    mutating func applyWorkspaceOrder(byName names: [String]) {
+        let rankByName = Dictionary(names.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        for (projectId, project) in projectsById {
+            var project = project
+            project.workspaceOrder = project.workspaceOrder.enumerated()
+                .sorted { lhs, rhs in
+                    let lhsRank = workspaceById[lhs.element].flatMap { rankByName[$0.name] } ?? Int.max
+                    let rhsRank = workspaceById[rhs.element].flatMap { rankByName[$0.name] } ?? Int.max
+                    return lhsRank != rhsRank ? lhsRank < rhsRank : lhs.offset < rhs.offset
+                }
+                .map(\.element)
+            projectsById[projectId] = project
+        }
+    }
+
     private mutating func rebuildProjectWorkspaceIndexes() {
         for (projectId, project) in projectsById {
             var project = project

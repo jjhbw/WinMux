@@ -23,8 +23,38 @@ func initTerminationHandler() {
     terminationHandler = AppServerTerminationHandler()
 }
 
+@MainActor private var didPrepareForTermination = false
+
+/// Quitting through the menu already prepares for termination. This covers every other normal quit
+/// (logout, restart, `osascript -e 'quit app "WinMux"'`), which would otherwise leave the windows of hidden
+/// workspaces parked off-screen and the saved state unwritten.
+public final class WinMuxAppDelegate: NSObject, NSApplicationDelegate {
+    private var didReply = false
+
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if didPrepareForTermination { return .terminateNow }
+        Task { @MainActor in
+            try? await terminationHandler.beforeTermination()
+            self.reply(sender)
+        }
+        // An app that doesn't answer accessibility calls must not be able to block logout
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            self.reply(sender)
+        }
+        return .terminateLater
+    }
+
+    private func reply(_ sender: NSApplication) {
+        if didReply { return }
+        didReply = true
+        sender.reply(toApplicationShouldTerminate: true)
+    }
+}
+
 private struct AppServerTerminationHandler: TerminationHandler {
     func beforeTermination() async throws {
+        didPrepareForTermination = true
         persistFrozenWorldForRestartIfPossible()
         try await makeAllWindowsVisibleAndRestoreSize()
         await toggleReleaseServerIfDebug(.on)
@@ -33,6 +63,14 @@ private struct AppServerTerminationHandler: TerminationHandler {
 
 @MainActor
 private func makeAllWindowsVisibleAndRestoreSize() async throws {
+    if config.floatingOnly {
+        // No window was resized by tiling. Only put the windows of hidden workspaces back where they were,
+        // instead of centering every window.
+        for (_, window) in MacWindow.allWindowsMap where window.isHiddenInCorner {
+            try await window.unhideFromCornerBlocking()
+        }
+        return
+    }
     // Make all windows fullscreen before Quit
     for (_, window) in MacWindow.allWindowsMap {
         // makeAllWindowsVisibleAndRestoreSize may be invoked when something went wrong (e.g. some windows are unbound)

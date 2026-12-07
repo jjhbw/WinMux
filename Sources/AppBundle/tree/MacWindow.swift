@@ -219,20 +219,36 @@ final class MacWindow: Window {
     }
 
     @MainActor
+    /// Where the window was before it was parked in the hide corner
+    private func savedUnhiddenTopLeftCorner() -> CGPoint? {
+        guard let prevUnhiddenProportionalPositionInsideWorkspaceRect, let nodeWorkspace else { return nil }
+        let workspaceRect = nodeWorkspace.workspaceMonitor.rect
+        var newX = workspaceRect.topLeftX + workspaceRect.width * prevUnhiddenProportionalPositionInsideWorkspaceRect.x
+        var newY = workspaceRect.topLeftY + workspaceRect.height * prevUnhiddenProportionalPositionInsideWorkspaceRect.y
+        let windowWidth = lastKnownActualRect?.width ?? lastFloatingSize?.width ?? 0
+        let windowHeight = lastKnownActualRect?.height ?? lastFloatingSize?.height ?? 0
+        newX = newX.coerce(in: workspaceRect.minX ... max(workspaceRect.minX, workspaceRect.maxX - windowWidth))
+        newY = newY.coerce(in: workspaceRect.minY ... max(workspaceRect.minY, workspaceRect.maxY - windowHeight))
+        return CGPoint(x: newX, y: newY)
+    }
+
+    /// Like unhideFromCorner for a floating window, but returns once the window has moved. For use right before quitting.
+    @MainActor
+    func unhideFromCornerBlocking() async throws {
+        guard let topLeftCorner = savedUnhiddenTopLeftCorner() else { return }
+        try await setAxFrameBlocking(topLeftCorner, nil)
+        self.prevUnhiddenProportionalPositionInsideWorkspaceRect = nil
+        self.hiddenInCorner = nil
+    }
+
+    @MainActor
     func unhideFromCorner() {
-        guard let prevUnhiddenProportionalPositionInsideWorkspaceRect else { return }
-        guard let nodeWorkspace else { return } // hiding only makes sense for workspace windows
+        guard prevUnhiddenProportionalPositionInsideWorkspaceRect != nil else { return }
+        guard nodeWorkspace != nil else { return } // hiding only makes sense for workspace windows
         guard let parent else { return }
 
         func restoreToSavedWorkspacePosition() {
-            let workspaceRect = nodeWorkspace.workspaceMonitor.rect
-            var newX = workspaceRect.topLeftX + workspaceRect.width * prevUnhiddenProportionalPositionInsideWorkspaceRect.x
-            var newY = workspaceRect.topLeftY + workspaceRect.height * prevUnhiddenProportionalPositionInsideWorkspaceRect.y
-            let windowWidth = lastKnownActualRect?.width ?? lastFloatingSize?.width ?? 0
-            let windowHeight = lastKnownActualRect?.height ?? lastFloatingSize?.height ?? 0
-            newX = newX.coerce(in: workspaceRect.minX ... max(workspaceRect.minX, workspaceRect.maxX - windowWidth))
-            newY = newY.coerce(in: workspaceRect.minY ... max(workspaceRect.minY, workspaceRect.maxY - windowHeight))
-            setAxFrame(CGPoint(x: newX, y: newY), nil)
+            if let topLeftCorner = savedUnhiddenTopLeftCorner() { setAxFrame(topLeftCorner, nil) }
         }
 
         switch getChildParentRelation(child: self, parent: parent) {

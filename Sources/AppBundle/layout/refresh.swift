@@ -350,6 +350,7 @@ func floatTiledWindowsIfFloatingOnly() {
 @MainActor
 func refreshModel() {
     floatTiledWindowsIfFloatingOnly()
+    schedulePersistFrozenWorldIfFloatingOnly()
     Workspace.reconcileWorkspaceState()
     checkOnFocusChangedCallbacks()
     normalizeContainers()
