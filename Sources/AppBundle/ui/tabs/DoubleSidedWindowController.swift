@@ -44,7 +44,7 @@ final class DoubleSidedWindowController {
     }
 
     private func animate(front: CGImage, back: CGImage, background: CGImage, rect: Rect) {
-        let frame = CGRect(x: rect.topLeftX, y: mainMonitor.height - rect.topLeftY - rect.height,
+        let frame = CGRect(x: rect.topLeftX, y: physicalMainMonitor.height - rect.topLeftY - rect.height,
                            width: rect.width, height: rect.height)
             .insetBy(dx: -backdropPadding, dy: -backdropPadding)
         let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

@@ -46,6 +46,9 @@ struct Config: ConvenienceCopyable {
     var automaticallyUnhideMacosHiddenApps: Bool = false
     var automaticallyTileNewWindows: Bool = true
     var stickyAppIds: [String] = []
+    var switchWorkspaceOnAppActivation: Bool = true
+    var spanWorkspacesAcrossMonitors: Bool = false
+    var keepFloatingWindowsClearOfSidebar: Bool = false
     var enableShakeToToggleTiling: Bool = true
     var shortcutsPreset: ShortcutsPreset = .none
     var tabGroupPadding: Int = 30

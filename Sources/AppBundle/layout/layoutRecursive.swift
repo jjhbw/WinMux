@@ -124,6 +124,7 @@ private struct LayoutContext {
 extension Window {
     @MainActor
     fileprivate func layoutFloatingWindow(_ context: LayoutContext) async throws {
+        try await keepClearOfSidebar(context)
         // With a single monitor the cross-monitor proportional move below is always a no-op,
         // so skip the AX round-trip it would need. This runs for every floating window on
         // every layout pass.
@@ -157,6 +158,36 @@ extension Window {
             layoutFullscreen(context)
             isFullscreen = false
         }
+    }
+
+    /// 'keep-floating-windows-clear-of-sidebar'. macOS doesn't know about the sidebar, so native zoom, fill and
+    /// dragging can put a floating window underneath it. Push such a window to the sidebar's right edge, and
+    /// narrow it when it would otherwise run off the sidebar's screen.
+    @MainActor
+    fileprivate func keepClearOfSidebar(_ context: LayoutContext) async throws {
+        guard config.keepFloatingWindowsClearOfSidebar, !isFullscreen,
+              windowId != currentlyManipulatedWithMouseWindowId, !isLeftMouseButtonDown
+        else { return }
+        let monitor = context.workspace.workspaceMonitor
+        let inset = monitor.workspaceSidebarInset
+        guard inset > 0 else { return }
+        // The cached rect is dropped whenever the window moves or resizes, so AX is only asked after a change
+        let rect: Rect
+        if let cached = lastKnownActualRect {
+            rect = cached
+        } else if let fetched = try await getAxRect() {
+            rect = fetched
+        } else {
+            return
+        }
+        let screen = physicalAnchorMonitor(for: monitor).rect
+        let sidebarMaxX = screen.minX + inset
+        guard rect.minX < sidebarMaxX, rect.maxX > screen.minX, rect.minY < screen.maxY, rect.maxY > screen.minY else { return }
+        let width = min(rect.width, screen.maxX - sidebarMaxX)
+        setAxFrame(
+            CGPoint(x: sidebarMaxX, y: rect.topLeftY),
+            width < rect.width ? CGSize(width: width, height: rect.height) : nil,
+        )
     }
 
     @MainActor

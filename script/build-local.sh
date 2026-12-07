@@ -5,8 +5,9 @@
 #   ./script/build-local.sh            build into .local-build/WinMux.app
 #   ./script/build-local.sh install    build, then copy to /Applications (quits a running copy first)
 #
-# Signing: ad-hoc by default, so macOS asks for Accessibility again after every rebuild.
-# Set CODESIGN_IDENTITY to a certificate name to keep the grant across rebuilds.
+# Signing: uses the "WinMux Local Signing" certificate from your keychain when it exists, so the Accessibility
+# grant survives rebuilds. Without it the build is ad-hoc signed and macOS asks again after every rebuild.
+# Set CODESIGN_IDENTITY to use another certificate.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,7 +18,14 @@ if ! git diff --quiet HEAD -- . ':!Sources/Common/versionGenerated.swift' ':!Sou
     git_short_hash="${git_short_hash}-dirty"
 fi
 bundle_id="com.zimengxiong.winmux" # must match winMuxAppId in Sources/Common/appMetadata.swift
-identity="${CODESIGN_IDENTITY:--}"
+identity="${CODESIGN_IDENTITY:-}"
+if [ -z "$identity" ]; then
+    if security find-identity -p codesigning 2>/dev/null | grep -q '"WinMux Local Signing"'; then
+        identity="WinMux Local Signing"
+    else
+        identity="-"
+    fi
+fi
 out=".local-build"
 app="$out/WinMux.app"
 
@@ -106,6 +114,10 @@ codesign --verify --strict "$app"
 echo "Built $app ($version $git_short_hash, signed with '${identity}')"
 
 if [ "${1:-}" = "install" ]; then
+    # Disabling WinMux first makes it put every hidden window back where it was. A scripted quit alone
+    # skips that and would leave them parked off-screen.
+    "$out/bin/winmux" enable off > /dev/null 2>&1 || true
+    sleep 1
     osascript -e 'tell application id "'"$bundle_id"'" to quit' > /dev/null 2>&1 || true
     rm -rf /Applications/WinMux.app
     ditto "$app" /Applications/WinMux.app

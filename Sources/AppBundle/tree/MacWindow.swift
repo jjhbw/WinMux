@@ -48,7 +48,14 @@ final class MacWindow: Window {
         window.recordAuthoritativeActualRect(rect)
         allWindowsMap[windowId] = window
         if data.parent is MacosPopupWindowsContainer, isStickyApp(macApp.rawAppBundleId) {
-            try await rescueStickyWindowIfOffScreen(window, rect)
+            try await rescueWindowIfOffScreen(window, rect)
+        } else if data.parent.nodeWorkspace?.isVisible == true,
+                  isStartup || allWindowsMap.values.contains(where: { $0.macApp.pid == macApp.pid && $0.isHiddenInCorner })
+        {
+            // At startup: a previous session may have quit without restoring the windows it had parked.
+            // Later: apps place a new window next to their current one, so if that one is parked in the
+            // hide corner, the new window opens off-screen too.
+            try await rescueWindowIfOffScreen(window, rect)
         }
 
         try await debugWindowsIfRecording(window)
@@ -191,6 +198,8 @@ final class MacWindow: Window {
                     CGPoint(x: absolutePoint.x / monitorRect.width, y: absolutePoint.y / monitorRect.height)
             }
         }
+        // A spanning monitor's own corners can lie outside every screen, so park relative to a real one
+        let hideRect = physicalAnchorMonitor(for: nodeMonitor).visibleRect
         let p: CGPoint
         switch corner {
             case .bottomLeftCorner:
@@ -198,12 +207,12 @@ final class MacWindow: Window {
                 // Zoom will jump off if you do one pixel offset https://github.com/nikitabobko/WinMux/issues/527
                 // todo this ad hoc won't be necessary once I implement optimization suggested by Zalim
                 let onePixelOffset = macApp.appId == .zoom ? .zero : CGPoint(x: 1, y: -1)
-                p = nodeMonitor.visibleRect.bottomLeftCorner + onePixelOffset + CGPoint(x: -s.width, y: 0)
+                p = hideRect.bottomLeftCorner + onePixelOffset + CGPoint(x: -s.width, y: 0)
             case .bottomRightCorner:
                 // Zoom will jump off if you do one pixel offset https://github.com/nikitabobko/WinMux/issues/527
                 // todo this ad hoc won't be necessary once I implement optimization suggested by Zalim
                 let onePixelOffset = macApp.appId == .zoom ? .zero : CGPoint(x: 1, y: 1)
-                p = nodeMonitor.visibleRect.bottomRightCorner - onePixelOffset
+                p = hideRect.bottomRightCorner - onePixelOffset
         }
         setAxFrame(p, nil)
         hiddenInCorner = (corner, nodeMonitor.visibleRect)

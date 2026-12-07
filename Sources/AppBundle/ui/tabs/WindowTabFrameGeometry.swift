@@ -28,7 +28,7 @@ extension Rect {
     var toAppKitScreenRect: CGRect {
         CGRect(
             x: minX,
-            y: mainMonitor.height - topLeftY - height,
+            y: physicalMainMonitor.height - topLeftY - height,
             width: width,
             height: height,
         )

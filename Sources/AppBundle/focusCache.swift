@@ -51,6 +51,20 @@ private func shouldIgnoreNativeFocusDuringProjectHold(_ nativeFocused: Window?) 
     return nativeFocused.visualWorkspace?.projectId != hold.projectId
 }
 
+/// 'switch-workspace-on-app-activation = false'. An app was activated from outside WinMux (Dock, Cmd-Tab, a
+/// launcher) and macOS focused one of its windows that lives on a hidden workspace. Don't follow it there, so
+/// that a window the user opens next lands on the workspace they are looking at.
+///
+/// Focus changes that WinMux makes itself show the target workspace before the native focus arrives, so they
+/// never get here.
+@MainActor
+private func shouldStayInsteadOfFollowingNativeFocus(_ nativeFocused: Window?) -> Bool {
+    guard !config.switchWorkspaceOnAppActivation,
+          let workspace = nativeFocused?.visualWorkspace
+    else { return false }
+    return !workspace.isVisible
+}
+
 /// The data should flow (from nativeFocused to focused) and
 ///                      (from nativeFocused to lastKnownNativeFocusedWindowId)
 /// Alternative names: takeFocusFromMacOs, syncFocusFromMacOs
@@ -67,6 +81,12 @@ private func shouldIgnoreNativeFocusDuringProjectHold(_ nativeFocused: Window?) 
         return
     }
     if nativeFocused?.windowId != lastKnownNativeFocusedWindowId {
+        if shouldStayInsteadOfFollowingNativeFocus(nativeFocused) {
+            // Remember the window so the same activation isn't reconsidered on every refresh
+            lastKnownNativeFocusedWindowId = nativeFocused?.windowId
+            (nativeFocused?.app as? MacApp)?.lastNativeFocusedWindowId = nativeFocused?.windowId
+            return
+        }
         let focusBefore = focus
         if nativeFocused?.focusWindow() == true, let nativeFocused {
             recordNativeActivationFocusJump(from: focusBefore, to: nativeFocused)

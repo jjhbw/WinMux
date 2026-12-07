@@ -35,6 +35,7 @@ struct ReloadConfigCommand: Command {
             if !args.dryRun {
                 resetHotKeys()
                 config = parsedConfig
+                latchSpanWorkspacesAcrossMonitors(parsedConfig.spanWorkspacesAcrossMonitors)
                 configUrl = url
                 try await activateMode(activeMode)
                 syncStartAtLogin()

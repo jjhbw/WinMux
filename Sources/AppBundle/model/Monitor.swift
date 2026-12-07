@@ -105,7 +105,57 @@ func setMonitorsForTests(_ monitors: [Monitor]?) {
     monitorsOverrideForTests = monitors
 }
 
+/// 'span-workspaces-across-monitors'. All screens are presented to the rest of WinMux as one monitor whose rect is
+/// their bounding box, so a single workspace covers every display. Latched on the first config load: switching
+/// it while running would need the same handling as plugging displays in and out.
+nonisolated(unsafe) private var spanWorkspacesAcrossMonitorsLatched: Bool? = nil
+
+func latchSpanWorkspacesAcrossMonitors(_ value: Bool) {
+    guard spanWorkspacesAcrossMonitorsLatched == nil else { return }
+    spanWorkspacesAcrossMonitorsLatched = value
+    monitorsCache = nil
+    sortedMonitorsCache = nil
+}
+
+private func spanningMonitor(_ physical: [Monitor]) -> Monitor? {
+    guard spanWorkspacesAcrossMonitorsLatched == true, !isUnitTest, physical.count > 1 else { return nil }
+    func boundingBox(_ rects: [Rect]) -> Rect {
+        let minX = rects.map(\.minX).min() ?? 0
+        let minY = rects.map(\.minY).min() ?? 0
+        let maxX = rects.map(\.maxX).max() ?? 0
+        let maxY = rects.map(\.maxY).max() ?? 0
+        return Rect(topLeftX: minX, topLeftY: minY, width: maxX - minX, height: maxY - minY)
+    }
+    let main = physical.first(where: \.isMain) ?? physical[0]
+    return MonitorImpl(
+        // The sidebar and other panels map a monitor back to its NSScreen through this id
+        monitorAppKitNsScreenScreensId: main.monitorAppKitNsScreenScreensId,
+        name: "All Displays",
+        rect: boundingBox(physical.map(\.rect)),
+        visibleRect: boundingBox(physical.map(\.visibleRect)),
+        isMain: true,
+    )
+}
+
+/// The real screens. Same as `monitors` unless workspaces span the displays.
+var physicalMonitors: [Monitor] {
+    spanWorkspacesAcrossMonitorsLatched == true && !isUnitTest ? computePhysicalMonitors() : monitors
+}
+
+/// The real screen behind a monitor: where its sidebar sits and where its hidden windows are parked.
+func physicalAnchorMonitor(for monitor: Monitor) -> Monitor {
+    guard spanWorkspacesAcrossMonitorsLatched == true, !isUnitTest else { return monitor }
+    return physicalMainMonitor
+}
+
 var mainMonitor: Monitor {
+    if let spanning = spanningMonitor(computePhysicalMonitors()) { return spanning }
+    return physicalMainMonitor
+}
+
+/// The main screen itself. Screen coordinates are flipped around its height, so geometry conversions must use
+/// this rather than `mainMonitor`.
+var physicalMainMonitor: Monitor {
     if isUnitTest, let monitor = monitorsOverrideForTests?.first(where: \.isMain) ?? monitorsOverrideForTests?.first {
         return monitor
     }
@@ -127,8 +177,13 @@ nonisolated(unsafe) private var sortedMonitorsCache: [Monitor]? = nil
 nonisolated(unsafe) private var monitorsCacheObserver: NSObjectProtocol? = nil
 
 private func computeMonitors() -> [Monitor] {
+    let physical = computePhysicalMonitors()
+    return spanningMonitor(physical).map { [$0] } ?? physical
+}
+
+private func computePhysicalMonitors() -> [Monitor] {
     let screens = NSScreen.screens
-    guard !screens.isEmpty else { return [mainMonitor] }
+    guard !screens.isEmpty else { return [physicalMainMonitor] }
     return screens.withIndex.map { index, screen in
         screen.toMonitor(monitorAppKitNsScreenScreensId: index + 1)
     }

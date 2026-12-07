@@ -19,6 +19,14 @@ automatically-tile-new-windows = true
 # App bundle IDs whose windows WinMux never manages, so they stay visible on every workspace.
 # Takes effect for windows detected after the config is loaded; restart WinMux after changing it.
 sticky-app-ids = []
+# false: activating an app (Dock, Cmd-Tab, a launcher) whose focused window is on a hidden workspace keeps you on
+# the current workspace, so a new window opens where you are. Until then that hidden window has keyboard focus.
+switch-workspace-on-app-activation = true
+# true: one workspace covers all displays instead of each display showing its own. Meant for floating windows;
+# tiling would stretch across the displays. Read once at startup: restart WinMux after changing it.
+span-workspaces-across-monitors = false
+# true: floating windows are moved (and narrowed if needed) so they never sit underneath the sidebar rail.
+keep-floating-windows-clear-of-sidebar = false
 # Shake a window horizontally while dragging its title bar to toggle floating/tiling.
 enable-shake-to-toggle-tiling = true
 auto-add-new-windows-to-tab-group = true

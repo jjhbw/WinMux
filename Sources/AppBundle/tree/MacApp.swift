@@ -13,18 +13,18 @@ func isStickyApp(_ rawAppBundleId: String?) -> Bool {
 /// without restoring it, or its app was added to 'sticky-app-ids' while the window was hidden. Sticky windows are
 /// never laid out, so nothing would ever move it back. Center it on the main monitor instead.
 @MainActor
-func rescueStickyWindowIfOffScreen(_ window: MacWindow, _ rect: Rect?) async throws {
+func rescueWindowIfOffScreen(_ window: MacWindow, _ rect: Rect?) async throws {
     // Tiny windows are helper surfaces, not something the user needs back
     guard let rect, rect.width >= 100, rect.height >= 100 else { return }
     let minVisibleSide: CGFloat = 40
-    let isReachable = monitors.contains { monitor in
+    let isReachable = physicalMonitors.contains { monitor in
         let screen = monitor.rect
         let visibleWidth = min(rect.topLeftX + rect.width, screen.topLeftX + screen.width) - max(rect.topLeftX, screen.topLeftX)
         let visibleHeight = min(rect.topLeftY + rect.height, screen.topLeftY + screen.height) - max(rect.topLeftY, screen.topLeftY)
         return visibleWidth >= minVisibleSide && visibleHeight >= minVisibleSide
     }
     if isReachable { return }
-    let target = mainMonitor.visibleRect
+    let target = physicalMainMonitor.visibleRect
     let size = CGSize(width: min(rect.width, target.width), height: min(rect.height, target.height))
     let topLeft = CGPoint(
         x: target.topLeftX + (target.width - size.width) / 2,
