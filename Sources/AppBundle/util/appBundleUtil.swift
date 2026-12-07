@@ -137,7 +137,19 @@ extension CGPoint: @retroactive Hashable { // todo migrate to self written Point
     let isDebug = false
 #endif
 
+/// Release builds log focus decisions to /tmp/winmux-focus.log while the file /tmp/winmux-focus-debug exists.
+/// Checked once at launch.
+private let focusLogFile: FileHandle? = {
+    guard FileManager.default.fileExists(atPath: "/tmp/winmux-focus-debug") else { return nil }
+    FileManager.default.createFile(atPath: "/tmp/winmux-focus.log", contents: nil)
+    return FileHandle(forWritingAtPath: "/tmp/winmux-focus.log")
+}()
+
 func debugFocusLog(_ message: @autoclosure () -> String) {
+    if let focusLogFile {
+        focusLogFile.write(Data("\(Date().timeIntervalSince1970) \(message())\n".utf8))
+        return
+    }
     guard isDebug else { return }
     fputs("[focus-debug] \(Date()) \(message())\n", stderr)
 }

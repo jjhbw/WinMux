@@ -114,12 +114,44 @@ codesign --verify --strict "$app"
 echo "Built $app ($version $git_short_hash, signed with '${identity}')"
 
 if [ "${1:-}" = "install" ]; then
-    # Disabling WinMux first makes it put every hidden window back where it was. A scripted quit alone
-    # skips that and would leave them parked off-screen.
-    "$out/bin/winmux" enable off > /dev/null 2>&1 || true
-    sleep 1
+    cli="$out/bin/winmux"
+    state="$out/workspaces-before-install.txt"
+    # WinMux forgets which window is on which workspace when it restarts. Window ids survive, so record
+    # "<workspace position> <window id>" now and move the windows back afterwards. Numeric workspace
+    # arguments are positions in the workspace list, not names.
+    : > "$state"
+    focused_position=1
+    if "$cli" list-workspaces --all > "$out/workspace-names.txt" 2> /dev/null; then
+        focused_name="$("$cli" list-workspaces --focused 2> /dev/null || true)"
+        position=0
+        while IFS= read -r name; do
+            position=$((position + 1))
+            [ "$name" = "$focused_name" ] && focused_position=$position
+            "$cli" list-windows --workspace "$name" --format '%{window-id}' 2> /dev/null | while IFS= read -r id; do
+                [ -n "$id" ] && echo "$position $id" >> "$state"
+            done
+        done < "$out/workspace-names.txt"
+        # Disabling WinMux makes it put every hidden window back where it was. A scripted quit alone
+        # skips that and would leave them parked off-screen.
+        "$cli" enable off > /dev/null 2>&1 || true
+        sleep 1
+    fi
     osascript -e 'tell application id "'"$bundle_id"'" to quit' > /dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "WinMux.app/Contents/MacOS/WinMux" > /dev/null || break; sleep 1; done
     rm -rf /Applications/WinMux.app
     ditto "$app" /Applications/WinMux.app
     echo "Installed /Applications/WinMux.app"
+
+    open /Applications/WinMux.app
+    for _ in $(seq 1 30); do "$cli" list-workspaces --focused > /dev/null 2>&1 && break; sleep 1; done
+    if ! "$cli" list-workspaces --focused > /dev/null 2>&1; then
+        echo "WinMux isn't answering (it may need the Accessibility permission). Workspaces not restored; the mapping is in $state"
+        exit 0
+    fi
+    sleep 2
+    sort -n "$state" | while read -r position id; do
+        [ "$position" -gt 1 ] && "$cli" move-node-to-workspace --window-id "$id" "$position" > /dev/null 2>&1 || true
+    done
+    "$cli" workspace "$focused_position" > /dev/null 2>&1 || true
+    echo "Restored $(wc -l < "$state" | tr -d ' ') windows to their workspaces"
 fi

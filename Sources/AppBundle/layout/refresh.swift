@@ -43,6 +43,10 @@ func shouldSyncFocusBackToMacOs(
     if nativeFocused?.participatesInWorkspaceFocus == false {
         return false
     }
+    // The activated app must keep native focus, or it never receives the user's "new window" shortcut
+    if shouldStayInsteadOfFollowingNativeFocus(nativeFocused) {
+        return false
+    }
     if nativeFocused == nil && frontmostActivationPolicy == .accessory {
         return false
     }

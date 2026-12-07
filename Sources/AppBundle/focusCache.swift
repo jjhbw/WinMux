@@ -58,7 +58,7 @@ private func shouldIgnoreNativeFocusDuringProjectHold(_ nativeFocused: Window?) 
 /// Focus changes that WinMux makes itself show the target workspace before the native focus arrives, so they
 /// never get here.
 @MainActor
-private func shouldStayInsteadOfFollowingNativeFocus(_ nativeFocused: Window?) -> Bool {
+func shouldStayInsteadOfFollowingNativeFocus(_ nativeFocused: Window?) -> Bool {
     guard !config.switchWorkspaceOnAppActivation,
           let workspace = nativeFocused?.visualWorkspace
     else { return false }
